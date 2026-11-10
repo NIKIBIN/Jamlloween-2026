@@ -17,6 +17,8 @@ namespace Jamlloween.Progression
         [Tooltip("Tempo fixo somado a toda fala sem áudio, para o jogador achar a legenda antes de ler.")]
         [SerializeField] float baseSeconds = 1.5f;
         [SerializeField] float minSeconds = 4f;
+        [Tooltip("Multiplica o tempo na tela de toda fala, inclusive as com tempo fixo (seconds > 0). Falas com áudio duram o áudio. 2 = o dobro.")]
+        [SerializeField, Min(0.1f)] float durationScale = 2f;
         [Tooltip("Pausa entre uma fala e a próxima.")]
         [SerializeField] float gapSeconds = 0.5f;
 
@@ -41,6 +43,7 @@ namespace Jamlloween.Progression
         readonly Queue<RadioLine> queue = new Queue<RadioLine>();
         RadioLine playing;
         float remaining, gap;
+        bool delayWaited;
         AudioSource staticSource, voiceSource;
         bool radioFx, murmur;
         float lineElapsed, lineTotal;
@@ -82,6 +85,7 @@ namespace Jamlloween.Progression
         public void Clear()
         {
             queue.Clear();
+            delayWaited = false;
             playing = null;
             gap = 0f;
             if (source != null) source.Stop();
@@ -104,6 +108,9 @@ namespace Jamlloween.Progression
 
             if (queue.Count == 0) return;
             if (gap > 0f) { gap -= Time.deltaTime; return; }
+            // A espera própria da fala (RadioLine.delay), uma vez, antes de ela começar.
+            if (queue.Peek().delay > 0f && !delayWaited) { delayWaited = true; gap = queue.Peek().delay; return; }
+            delayWaited = false;
 
             playing = queue.Dequeue();
             if (playing.audio != null)
@@ -111,8 +118,8 @@ namespace Jamlloween.Progression
                 source.PlayOneShot(playing.audio, playing.volume);
                 remaining = playing.audio.length;
             }
-            else if (playing.seconds > 0f) remaining = playing.seconds;
-            else remaining = Mathf.Max(minSeconds, baseSeconds + (playing.text?.Length ?? 0) * secondsPerCharacter);
+            else if (playing.seconds > 0f) remaining = playing.seconds * durationScale;
+            else remaining = Mathf.Max(minSeconds, baseSeconds + (playing.text?.Length ?? 0) * secondsPerCharacter) * durationScale;
             StartRadioFx();
         }
 

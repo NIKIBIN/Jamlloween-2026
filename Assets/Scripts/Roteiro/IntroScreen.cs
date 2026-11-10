@@ -100,10 +100,10 @@ namespace Jamlloween.Roteiro
             }
 
             float k = Mathf.Clamp01((clock - outroStart) / audioFadeSeconds);
-            AudioListener.volume = k;
+            AudioListener.volume = k * GameSettings.MasterVolume;
             if (clock - outroStart >= Mathf.Max(outroSeconds, audioFadeSeconds))
             {
-                AudioListener.volume = 1f;
+                AudioListener.volume = GameSettings.MasterVolume;
                 done = true;
                 enabled = false;
             }

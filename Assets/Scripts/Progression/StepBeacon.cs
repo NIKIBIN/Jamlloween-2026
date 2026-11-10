@@ -221,7 +221,8 @@ namespace Jamlloween.Progression
         {
             var d = ProgressionDirector.Instance;
             if (d == null) return from == null;
-            int now = d.CurrentIndex;
+            // Antes da história começar (menu inicial, waitForBegin): as luzes ficam como no primeiro passo.
+            int now = Mathf.Max(0, d.CurrentIndex);
             int start = from == null ? 0 : d.IndexOf(from);
             int end = until == null ? int.MaxValue : d.IndexOf(until);
             if (start < 0) return false;

@@ -13,10 +13,9 @@ MonoBehaviour:
   m_Name: R12_IrAoQuadro
   m_EditorClassIdentifier: Assembly-CSharp::Jamlloween.Progression.ProgressionStep
   label: Ir ao quadro do carrossel
-  activeInteractions: []
-  interceptedInteractions:
-  - interactionId: fusebox
-    text: "Falta um fus\xEDvel aqui."
+  activeInteractions:
+  - fusebox
+  interceptedInteractions: []
   blockedTexts: []
   completionEvents:
   - FuseBoxInspected

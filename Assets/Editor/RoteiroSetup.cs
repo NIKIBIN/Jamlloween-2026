@@ -29,6 +29,8 @@ public static class RoteiroSetup
     public const string FinalAttackDoneEvent = "FinalAttackDone"; // ZatanDirector.OnFinaleFinished
     // Eventos nomeados emitidos pelas etapas (a cena reage pelo ProgressionEventRelay).
     public const string PowerLostEvent = "PowerLost";
+    /// <summary>Gasolina pega na tenda (fim da R04): o recorte do Zatan na cabine passa de fechado para aberto.</summary>
+    public const string GasTakenEvent = "GasolinaPega";
     /// <summary>O jogador viu que falta o fusível: abre o acesso ao lado leste (labirinto e roda-gigante).</summary>
     public const string EastAccessOpenedEvent = "AcessoLesteAberto";
     // Triggers.
@@ -78,11 +80,12 @@ public static class RoteiroSetup
                     Snd(Roteiro + "SFX_Roteiro_PowerDown.wav")
                 }),
             Step("R03_FalaGerador", "Reportar: abastecer o gerador", new[] { ProgressionDirector.RadioIdleEvent },
-                onStart: new[] { Say("Caiu tudo? Tem um gerador reserva, mas tá sem combustível. O pessoal da pirotecnia guarda gasolina no fundo da tenda. Pega lá.") },
+                // 1 s depois do apagao (o Zatan virou a cabeca, 1 s depois a energia caiu, mais 1 s e o radio fala).
+                onStart: new[] { Say("Caiu tudo? Tem um gerador reserva, mas tá sem combustível. O pessoal da pirotecnia guarda gasolina no fundo da tenda. Pega lá.", delay: 1f) },
                 onComplete: new[] { Task("generator", TaskState.Current), Task("gas", TaskState.Current) }),
             // 5-6: gasolina no fundo do circo; na volta, Zatan escapa da cabine.
             Step("R04_PegarGasolina", "Pegar a gasolina", new[] { "GasCanTaken" }, active: new[] { "gas_can" },
-                onComplete: new[] { Trigger(ZatanEscapeTrigger, true) }),
+                onComplete: new[] { Trigger(ZatanEscapeTrigger, true), Evt(GasTakenEvent) }),
             Step("R05_ZatanEscapa", "Voltar: Zatan escapa da cabine", new[] { ZatanEscapedEvent },
                 onComplete: new[]
                 {
@@ -99,9 +102,9 @@ public static class RoteiroSetup
                 onStart: new[] { Say("Saiu da caixa? Para de besteira, alguém deve ter tirado ele dali. Vai pro carrossel e termina logo.") },
                 onComplete: new[] { Task("carousel", TaskState.Current) }),
 
-            // 11: carrossel. O quadro de fusiveis mostra que falta um fusivel.
-            Step("R12_IrAoQuadro", "Ir ao quadro do carrossel", new[] { "FuseBoxInspected" },
-                intercepted: new[] { ("fusebox", MissingFuseText) },
+            // 11: carrossel. O jogador abre o quadro de fusiveis (FuseBoxMinigame, primeira visita): tira os parafusos e a
+            // tampa, ve o encaixe vazio, "Falta um fusivel aqui", e o minigame emite FuseBoxInspected.
+            Step("R12_IrAoQuadro", "Ir ao quadro do carrossel", new[] { "FuseBoxInspected" }, active: new[] { "fusebox" },
                 onComplete: new[]
                 {
                     Say("Falta fusível? Tem uma caixa de peças no meio do labirinto de sebes, do lado leste do parque. Vai lá e volta rápido."),
@@ -126,7 +129,8 @@ public static class RoteiroSetup
             Step("R16_FalaRodaGigante", "Reportar: roda-gigante", new[] { ProgressionDirector.RadioIdleEvent },
                 onStart: new[] { Say("Tô ouvindo a musiquinha do carrossel daqui. Falta só a roda-gigante. Conserta o motor dela e pode ir embora.") },
                 onComplete: new[] { Task("wheel", TaskState.Current) }),
-            Step("R17_ConsertarRodaGigante", "Consertar a roda-gigante", new[] { WheelFixedEvent }, active: new[] { "wheel_panel" }),
+            Step("R17_ConsertarRodaGigante", "Consertar a roda-gigante", new[] { WheelFixedEvent }, active: new[] { "wheel_panel" },
+                onComplete: new[] { Think("Finalmente terminei tudo. Agora só preciso pegar minhas coisas no trailer e ir embora desse lugar.") }),
             // 18: depois do conserto da roda o jogador tenta ir embora. Perto das Barreiras, Trigger_FinalBarreiras chama
             // ZatanDirector.ChaseFrom(Zatan_ChaseSpawn_Final) e PlayerSeat.Open: só então a gôndola abre e o pensamento
             // "Ele tá vindo... não tem saída!" toca (GondolaDoor.chaseLine). Antes disso não dá para embarcar.
@@ -230,7 +234,7 @@ public static class RoteiroSetup
     }
 
     /// <summary>Fala do patrao. seconds = 0: o tempo na tela sai do tamanho do texto.</summary>
-    static StepAction Say(string text, float seconds = 0f) => new StepAction { kind = StepAction.Kind.RadioLine, line = new RadioLine { text = text, seconds = seconds } };
+    static StepAction Say(string text, float seconds = 0f, float delay = 0f) => new StepAction { kind = StepAction.Kind.RadioLine, line = new RadioLine { text = text, seconds = seconds, delay = delay } };
     static StepAction Think(string text, float seconds = 0f) => new StepAction { kind = StepAction.Kind.RadioLine, line = new RadioLine { speaker = "", text = text, seconds = seconds } };
     static StepAction Trigger(string id, bool on) => new StepAction { kind = StepAction.Kind.Trigger, targetId = id, state = on };
     static StepAction Lights(string id, bool on) => new StepAction { kind = StepAction.Kind.LightGroup, targetId = id, state = on };

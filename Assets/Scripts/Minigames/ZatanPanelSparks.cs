@@ -14,7 +14,8 @@ public class ZatanPanelSparks : MonoBehaviour
     const int Rate = 44100;
     const int EnvelopeWindow = 220;   // ~5 ms por amostra do envelope que move a luz
 
-    [SerializeField] ZatanRepairMinigame minigame;
+    [Tooltip("O conserto que estas faíscas anunciam (painel do Zatan, quadro de fusíveis do carrossel, motor da roda-gigante).")]
+    [SerializeField] Minigame minigame;
     [SerializeField] ParticleSystem sparks;
     [Tooltip("Clarão (StepBeacon com padrão Driven). A cena é quase toda unlit: um Light comum não aparece nela.")]
     [SerializeField] StepBeacon glow;
@@ -41,15 +42,38 @@ public class ZatanPanelSparks : MonoBehaviour
     [Tooltip("Envelope acima disto (0 a 1) solta mais algumas faíscas durante o estalo.")]
     [SerializeField, Range(0f, 1f)] float peakThreshold = 0.6f;
 
+    [Header("No menu inicial (ForceActive)")]
+    [Tooltip("Pausa entre rajadas no menu (mais espaçado que no jogo).")]
+    [SerializeField] Vector2 menuPauseRange = new Vector2(3.5f, 7f);
+    [SerializeField] Vector2Int menuCrackleCount = new Vector2Int(1, 3);
+    [Tooltip("Multiplica as faíscas soltas por estalo no menu.")]
+    [SerializeField, Min(1f)] float menuParticleMultiplier = 2.5f;
+    [Tooltip("Multiplica o tamanho e a velocidade das faíscas no menu.")]
+    [SerializeField, Min(1f)] float menuParticleScale = 1.8f;
+    [Tooltip("Abertura do cone das faíscas no menu (graus; no jogo fica a do ParticleSystem).")]
+    [SerializeField, Range(0f, 89f)] float menuConeAngle = 55f;
+    [Tooltip("Quanto o leque das faíscas se abre para os lados no menu (escala X do formato do emissor).")]
+    [SerializeField, Min(1f)] float menuSideSpread = 2.5f;
+    [Tooltip("Inclinação extra das faíscas para baixo no menu (graus).")]
+    [SerializeField, Range(0f, 60f)] float menuTiltDown = 30f;
+    [Tooltip("Luz amarela que as faíscas jogam em volta no menu (StepBeacon com padrão Driven, sem spot). Acende com o estalo e some junto com as faíscas.")]
+    [SerializeField] StepBeacon menuSparkLight;
+    [Tooltip("Quanto tempo a luz das faíscas leva para sumir depois do estalo (s).")]
+    [SerializeField, Min(0.05f)] float menuLightFade = 0.45f;
+
     AudioClip[] bank;
     float[][] envelopes;
     StepInteraction step;
     float wait;
     int left;
+    float menuLightLevel;
+    bool forceActive;
+    float baseSizeMin, baseSizeMax, baseSpeedMin, baseSpeedMax, baseConeAngle;
+    Vector3 baseShapeRotation, baseShapeScale;
 
     void Awake()
     {
-        if (minigame == null) minigame = GetComponentInParent<ZatanRepairMinigame>();
+        if (minigame == null) minigame = GetComponentInParent<Minigame>();
         step = minigame != null ? minigame.GetComponent<StepInteraction>() : null;
         if (source == null) source = GetComponent<AudioSource>();
         source.playOnAwake = false;
@@ -59,15 +83,57 @@ public class ZatanPanelSparks : MonoBehaviour
         envelopes = new float[bank.Length][];
         for (int i = 0; i < bank.Length; i++) envelopes[i] = Envelope(bank[i]);
 
+        if (menuSparkLight == null) throw new MissingReferenceException($"[{name}] ZatanPanelSparks sem 'menuSparkLight'.");
+        var main = sparks.main;
+        baseSizeMin = main.startSize.constantMin; baseSizeMax = main.startSize.constantMax;
+        baseSpeedMin = main.startSpeed.constantMin; baseSpeedMax = main.startSpeed.constantMax;
+        var shape = sparks.shape;
+        baseConeAngle = shape.angle; baseShapeRotation = shape.rotation; baseShapeScale = shape.scale;
+
         SetGlow(0f);
+        menuSparkLight.DrivenLevel = 0f;
         wait = Random.Range(0.3f, pauseRange.y);
     }
 
-    bool Active => minigame != null && !minigame.IsCompleted && minigame.CurrentState == Minigame.State.Idle
-                   && (step == null || step.IsActive);
+    /// <summary>
+    /// Liga as faíscas fora da etapa do conserto (o menu inicial), no ritmo e com as faíscas do menu (mais espaçadas,
+    /// maiores, mais numerosas e com luz amarela). Desligado, vale a regra normal e o visual do jogo.
+    /// </summary>
+    public bool ForceActive
+    {
+        get => forceActive;
+        set
+        {
+            if (forceActive == value) return;
+            forceActive = value;
+            float k = value ? menuParticleScale : 1f;
+            var main = sparks.main;
+            main.startSize = new ParticleSystem.MinMaxCurve(baseSizeMin * k, baseSizeMax * k);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(baseSpeedMin * k, baseSpeedMax * k);
+            // No menu o leque abre para os lados e desce um pouco (rotação do formato, não do objeto: a luz filha fica parada).
+            var shape = sparks.shape;
+            shape.angle = value ? menuConeAngle : baseConeAngle;
+            shape.rotation = value ? baseShapeRotation + new Vector3(menuTiltDown, 0f, 0f) : baseShapeRotation;
+            shape.scale = value ? Vector3.Scale(baseShapeScale, new Vector3(menuSideSpread, 1f, 1f)) : baseShapeScale;
+            if (!value) { menuLightLevel = 0f; menuSparkLight.DrivenLevel = 0f; }
+            left = 0;
+            wait = Random.Range(0.5f, value ? menuPauseRange.x : pauseRange.y);
+        }
+    }
+
+    Vector2 Pause => forceActive ? menuPauseRange : pauseRange;
+    Vector2Int Count => forceActive ? menuCrackleCount : crackleCount;
+    int Burst(int n) => forceActive ? Mathf.RoundToInt(n * menuParticleMultiplier) : n;
+
+    bool Active => ForceActive || (minigame != null && !minigame.IsCompleted && minigame.CurrentState == Minigame.State.Idle
+                   && (step == null || step.IsActive));
 
     void Update()
     {
+        // A luz das faíscas do menu: sobe com o estalo e some com as faíscas no ar.
+        menuLightLevel = Mathf.MoveTowards(menuLightLevel, 0f, Time.deltaTime / menuLightFade);
+        menuSparkLight.DrivenLevel = forceActive ? menuLightLevel * Random.Range(0.8f, 1f) : 0f;
+
         if (!Active)
         {
             if (source.isPlaying) source.Stop();
@@ -86,10 +152,10 @@ public class ZatanPanelSparks : MonoBehaviour
         wait -= Time.deltaTime;
         if (wait > 0f) return;
 
-        if (left <= 0) left = Random.Range(crackleCount.x, crackleCount.y + 1);
+        if (left <= 0) left = Random.Range(Count.x, Count.y + 1);
         Crackle();
         left--;
-        wait = left > 0 ? Random.Range(crackleGap.x, crackleGap.y) : Random.Range(pauseRange.x, pauseRange.y);
+        wait = left > 0 ? Random.Range(crackleGap.x, crackleGap.y) : Random.Range(Pause.x, Pause.y);
     }
 
     int current;
@@ -101,7 +167,8 @@ public class ZatanPanelSparks : MonoBehaviour
         source.pitch = Random.Range(0.9f, 1.15f);
         source.volume = volume * Random.Range(volumeJitter.x, volumeJitter.y);
         source.Play();
-        if (sparks != null) sparks.Emit(Random.Range(burstParticles.x, burstParticles.y + 1));
+        if (sparks != null) sparks.Emit(Burst(Random.Range(burstParticles.x, burstParticles.y + 1)));
+        if (forceActive) menuLightLevel = 1f;
     }
 
     /// <summary>A luz segue o volume do estalo que está tocando; os picos soltam mais faíscas.</summary>
@@ -111,7 +178,8 @@ public class ZatanPanelSparks : MonoBehaviour
         int i = Mathf.Clamp(source.timeSamples / EnvelopeWindow, 0, env.Length - 1);
         float e = env[i];
         SetGlow(glowLevel * e * Random.Range(0.75f, 1f));
-        if (sparks != null && e > peakThreshold && Random.value < 0.5f) sparks.Emit(Random.Range(1, 4));
+        if (sparks != null && e > peakThreshold && Random.value < 0.5f) sparks.Emit(Burst(Random.Range(1, 4)));
+        if (forceActive) menuLightLevel = Mathf.Max(menuLightLevel, e);
     }
 
     void SetGlow(float level)

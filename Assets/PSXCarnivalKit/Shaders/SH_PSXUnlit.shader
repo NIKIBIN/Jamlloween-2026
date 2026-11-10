@@ -25,6 +25,7 @@ Shader "PSXCarnivalKit/PSX Unlit"
             #include "UnityCG.cginc"
             #include "Assets/Zatan/Beam/ZatanEyeLight.hlsl"
             #include "Assets/Lighting/Shaders/WorldBeacons.hlsl"
+            #include "Assets/Lighting/Shaders/CrystalBallLight.hlsl"
 
             sampler2D _MainTex;
             CBUFFER_START(UnityPerMaterial) // for URP's SRP Batcher
@@ -88,14 +89,14 @@ Shader "PSXCarnivalKit/PSX Unlit"
                 float3 albedo = c.rgb;
                 if (_RadialFogEnabled > 0.5)
                 {
-                    float3 eyeLight = ZatanEyeLight(c.rgb, i.positionWS) + MinigameWorkLamp(c.rgb, i.positionWS) + WorldBeacons(c.rgb, i.positionWS) * _BeaconResponse;
+                    float3 eyeLight = ZatanEyeLight(c.rgb, i.positionWS) + MinigameWorkLamp(c.rgb, i.positionWS) + WorldBeacons(c.rgb, i.positionWS) * _BeaconResponse + CrystalBallLight(c.rgb, i.positionWS, i.normalWS);
                     c.rgb *= FlashlightBrightness(i.positionWS);
                     c.rgb = FlashlightApplyFog(c.rgb, i.positionWS, unity_FogColor.rgb) + eyeLight;
                     c.rgb = Blackout(c.rgb, albedo, i);
                     return c;
                 }
                 UNITY_APPLY_FOG(i.fogCoord, c);
-                c.rgb += MinigameWorkLamp(c.rgb, i.positionWS) + WorldBeacons(c.rgb, i.positionWS) * _BeaconResponse;
+                c.rgb += MinigameWorkLamp(c.rgb, i.positionWS) + WorldBeacons(c.rgb, i.positionWS) * _BeaconResponse + CrystalBallLight(c.rgb, i.positionWS, i.normalWS);
                 c.rgb = Blackout(c.rgb, albedo, i);
                 return c;
             }

@@ -77,6 +77,9 @@ public class ZatanRepairMinigame : Minigame
     [SerializeField, Range(0.1f, 1f)] float tapeReturnSeconds = 0.4f;
     [Tooltip("Vazao maxima (particulas por segundo) do jato de gas de um vazamento aberto.")]
     [SerializeField] float gasMaxRate = 40f;
+    [Tooltip("Vapor estourando quando um vazamento abre (o cano que estoura). Vazio = sem.")]
+    [SerializeField] AudioClip steamBurstClip;
+    [SerializeField, Range(0f, 1f)] float steamBurstVolume = 0.9f;
 
     [Header("Ar")]
     [SerializeField] ZatanRepairPart hose;
@@ -181,6 +184,27 @@ public class ZatanRepairMinigame : Minigame
     [Tooltip("Engrenagem disparando e o CLAC da cabeca travando.")]
     [SerializeField] AudioClip scareSnapClip;
     [SerializeField, Range(0f, 1f)] float scareSnapVolume = 1f;
+    [Tooltip("Tique-taque em loop que começa quando a cabeça começa a girar e some depois que a energia cai. Vazio = sem.")]
+    [SerializeField] AudioClip scareTickLoop;
+    [SerializeField, Range(0f, 1f)] float scareTickVolume = 0.6f;
+    [Tooltip("Quanto o tique-taque leva para sumir depois que o jogador é solto (s).")]
+    [SerializeField, Min(0.05f)] float scareTickFade = 1.8f;
+    [Tooltip("Graus que a cabeca anda em cada clique, na parte lenta do giro.")]
+    [SerializeField, Min(0.5f)] float scareClickDegrees = 7f;
+    [Tooltip("Pausa entre um clique e o proximo (s, minimo e maximo).")]
+    [SerializeField] Vector2 scareClickInterval = new Vector2(0.22f, 0.34f);
+    [Tooltip("Fracao do giro feita clique a clique (0.5 = ate a metade); o resto vira de uma vez.")]
+    [SerializeField, Range(0.1f, 0.9f)] float scareClickPortion = 0.5f;
+    [Tooltip("Som de jumpscare no giro rapido. Vazio = sem.")]
+    [SerializeField] AudioClip scareJumpscareClip;
+    [SerializeField, Range(0f, 1f)] float scareJumpscareVolume = 1f;
+    [Tooltip("Segundos pulados do comeco do som de jumpscare (o arquivo comeca quase em silencio).")]
+    [SerializeField, Min(0f)] float scareJumpscareStartTime = 0.04f;
+    [Tooltip("Do comeco do giro rapido ate a energia cair (s).")]
+    [SerializeField, Min(0.2f)] float scarePowerCutDelay = 1f;
+    [Tooltip("Golpe tocado (baixo) no instante em que a cabeça termina de girar. Vazio = sem.")]
+    [SerializeField] AudioClip scareStingClip;
+    [SerializeField, Range(0f, 1f)] float scareStingVolume = 0.5f;
 
     [SerializeField] ZatanRepairAudio repairAudio;
     [SerializeField] Color hoverColor = new Color(1f, 0.85f, 0.2f);
@@ -208,6 +232,7 @@ public class ZatanRepairMinigame : Minigame
     // --- cabeca ---
     Quaternion headRestLocal;
     bool headResolved, hushed;
+    bool releasedEarly;   // solto depois do susto, antes da energia cair: nao entra de novo nesse segundo
     float headYaw;   // giro da cabeca em torno da vertical (graus), aplicado depois do Animator
 
     public ZatanRepairPart Hovered => hovered;
@@ -256,6 +281,9 @@ public class ZatanRepairMinigame : Minigame
 
     protected override void OnBegin(PlayerInteractor interactor) => ResolveHead();
 
+    // No segundo entre o jogador ser solto e a energia cair, o painel nao abre de novo.
+    protected override string MissingRequirementText(PlayerInteractor interactor) => releasedEarly ? "..." : null;
+
     // =================================================================
     // Regras: o que pode ser usado agora
     // =================================================================
@@ -268,7 +296,7 @@ public class ZatanRepairMinigame : Minigame
             case ZatanRepairPart.Kind.Cover: return !coverOff;
             case ZatanRepairPart.Kind.Rag: return coverOff;
             case ZatanRepairPart.Kind.Hose: return coverOff && DialClean && GearClean && !hoseConnected;
-            case ZatanRepairPart.Kind.Switch: return hoseConnected;
+            case ZatanRepairPart.Kind.Switch: return hoseConnected && !compressorOn;   // ligou, fica ligada: nao da para desligar de novo
             case ZatanRepairPart.Kind.Crank: return compressorOn;
             case ZatanRepairPart.Kind.Tape: return activeLock >= 0 && tapeApply == null;   // so com um vazamento aberto
         }
@@ -889,6 +917,12 @@ public class ZatanRepairMinigame : Minigame
         if (l.joint != null) l.joint.Activate(animate: true);
         if (l.gas != null) l.gas.Play();
         if (repairAudio != null) repairAudio.Click();
+        // O cano estoura: o vapor sai de uma vez, no ponto que vaza.
+        if (steamBurstClip != null)
+        {
+            Vector3 at = l.gas != null ? l.gas.transform.position : transform.position;
+            AudioSource.PlayClipAtPoint(steamBurstClip, at, steamBurstVolume);
+        }
     }
 
     void ApplyAngle()
@@ -982,6 +1016,79 @@ public class ZatanRepairMinigame : Minigame
         return Vector3.SignedAngle(FaceForward(), to, Vector3.up);
     }
 
+    void PlayJumpscare()
+    {
+        if (scareJumpscareClip == null) return;
+        var go = new GameObject("Susto_Jumpscare");
+        var s = go.AddComponent<AudioSource>();
+        s.spatialBlend = 0f;
+        s.priority = 16;
+        s.clip = scareJumpscareClip;
+        s.volume = scareJumpscareVolume;
+        s.time = Mathf.Min(scareJumpscareStartTime, Mathf.Max(0f, scareJumpscareClip.length - 0.05f));
+        s.Play();
+        Destroy(go, scareJumpscareClip.length + 0.2f);
+    }
+
+    void PlaySting()
+    {
+        if (scareStingClip == null) return;
+        var go = new GameObject("Susto_Golpe");
+        var s = go.AddComponent<AudioSource>();
+        s.spatialBlend = 0f;
+        s.priority = 32;
+        s.PlayOneShot(scareStingClip, scareStingVolume);
+        Destroy(go, scareStingClip.length + 0.2f);
+        Debug.Log("[ZatanRepair] golpe do giro da cabeca", this);
+    }
+
+    /// <summary>O tique-taque do susto, em loop, na cabeca do Zatan (3D). Null sem clip.</summary>
+    AudioSource StartTick()
+    {
+        if (scareTickLoop == null) return null;
+        var go = new GameObject("Susto_TiqueTaque");
+        go.transform.position = headPivot.position;
+        var s = go.AddComponent<AudioSource>();
+        s.clip = scareTickLoop;
+        s.loop = true;
+        s.volume = scareTickVolume;
+        s.spatialBlend = 1f;
+        s.minDistance = 1.5f;
+        s.maxDistance = 15f;
+        s.Play();
+        return s;
+    }
+
+    /// <summary>
+    /// O fade do tique-taque roda no proprio objeto do som: a cabine (e este minigame) e trocada pela amassada logo depois,
+    /// e uma corrotina aqui pararia no meio, deixando o loop tocando para sempre.
+    /// </summary>
+    static IEnumerator FadeOutAndDestroy(AudioSource s, float seconds)
+    {
+        s.gameObject.AddComponent<SoundFader>().Begin(seconds);
+        yield break;
+    }
+
+    sealed class SoundFader : MonoBehaviour
+    {
+        AudioSource source;
+        float v0, duration, t;
+
+        public void Begin(float seconds)
+        {
+            source = GetComponent<AudioSource>();
+            v0 = source.volume;
+            duration = Mathf.Max(0.05f, seconds);
+        }
+
+        void Update()
+        {
+            t += Time.deltaTime / duration;
+            source.volume = v0 * Mathf.Clamp01(1f - t);
+            if (t >= 1f) Destroy(gameObject);
+        }
+    }
+
     IEnumerator HeadScare()
     {
         var cam = ViewCamera;
@@ -1023,13 +1130,33 @@ public class ZatanRepairMinigame : Minigame
         }
         hushed = true;   // a maquina para junto com o giro
 
-        // O giro: de uma vez, passa um pouco do ponto e trava com um tremido mecanico.
+        // 1. A cabeca vira "clique a clique", devagar, ate perto da metade do caminho: um dente da engrenagem por vez.
         float target = ScareYaw(endPos);
+        AudioSource tick = StartTick();
+        float clickStep = Mathf.Sign(target) * Mathf.Max(0.5f, scareClickDegrees);
+        float halfway = target * scareClickPortion;
+        while (Mathf.Abs(headYaw) < Mathf.Abs(halfway) - 0.01f)
+        {
+            float from0 = headYaw;
+            float to = Mathf.Abs(from0 + clickStep) > Mathf.Abs(halfway) ? halfway : from0 + clickStep;
+            if (repairAudio != null) repairAudio.Click();
+            for (float t = 0f; t < 1f; t += Time.deltaTime / 0.05f)   // o dente pula rapido...
+            {
+                headYaw = Mathf.Lerp(from0, to, Mathf.SmoothStep(0f, 1f, t));
+                yield return null;
+            }
+            headYaw = to;
+            yield return new WaitForSeconds(Random.Range(scareClickInterval.x, scareClickInterval.y));   // ...e para
+        }
+
+        // 2. De repente o resto do giro, de uma vez, com o som de jumpscare: passa um pouco do ponto e trava com um tremido.
         if (scareSnapClip != null) AudioSource.PlayClipAtPoint(scareSnapClip, headPivot.position, scareSnapVolume);
+        PlayJumpscare();
+        float snapFrom = headYaw;
         for (float t = 0f; t < 1f; t += Time.deltaTime / scareSnapTime)
         {
             float k = 1f - Mathf.Pow(1f - t, 3f);
-            headYaw = target * k * 1.06f;   // passa 6% do alvo
+            headYaw = Mathf.Lerp(snapFrom, target * 1.06f, k);   // passa 6% do alvo
             yield return null;
         }
         float[] settle = { 1.06f, 0.97f, 1.015f, 0.995f, 1f };
@@ -1039,18 +1166,28 @@ public class ZatanRepairMinigame : Minigame
             yield return new WaitForSeconds(0.035f);
         }
         headYaw = target;
+        // A cabeca terminou de girar: o golpe, baixo (opcional). Em 2D: em 3D, na cabeca, ele sumia por baixo do resto.
+        PlaySting();
 
-        // Ele encara. Um tremor quase invisivel, de motor.
-        for (float t = 0f; t < scareStare; t += Time.deltaTime)
+        // 3. O som tocou: o jogador e solto ali mesmo, ainda olhando para ele (a camera ja esta na vista dele). O zoom volta devagar.
+        releasedEarly = true;
+        Exit();
+        if (zoom) StartCoroutine(ZoomBack(lens, fov0));
+
+        // 4. Ele encara, com um tremor de motor; scarePowerCutDelay depois de soltar, a energia cai (a etapa conclui e apaga
+        // o parque). A fala do radio vem 1 s depois disso (RadioLine.delay da etapa seguinte).
+        for (float t = 0f; t < scarePowerCutDelay; t += Time.deltaTime)
         {
             headYaw = target + (Random.value - 0.5f) * 0.6f;
             yield return null;
         }
         headYaw = target;
-
-        // A energia cai (a etapa apaga o parque) e o jogador e solto ali mesmo, ainda olhando para ele. O zoom volta devagar.
         Complete(0f);
-        if (!zoom) yield break;
+        if (tick != null) StartCoroutine(FadeOutAndDestroy(tick, scareTickFade));
+    }
+
+    IEnumerator ZoomBack(Camera lens, float fov0)
+    {
         float from = lens.fieldOfView;
         for (float t = 0f; t < 1f; t += Time.deltaTime / 0.6f)
         {

@@ -15,6 +15,8 @@ namespace Jamlloween.Progression
         [Range(0f, 1f)] public float volume = 1f;
         [Tooltip("Opcional. Tempo da legenda em segundos quando a fala não tem áudio. 0 = automático, pelo número de caracteres.")]
         [Min(0f)] public float seconds;
+        [Tooltip("Espera antes de a fala começar (s), contada de quando ela chega à vez dela. Ex.: o rádio fala 1 s depois do apagão.")]
+        [Min(0f)] public float delay;
     }
 
     /// <summary>Estado de uma tarefa na prancheta.</summary>

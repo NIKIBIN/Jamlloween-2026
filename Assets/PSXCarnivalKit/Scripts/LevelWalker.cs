@@ -182,7 +182,7 @@ namespace HeyHeyThere.PSXCarnivalKit
             var pickup = aimed.GetComponentInParent<Pickup>();
             if (pickup != null)
             {
-                if (pickup.Use(items, aimed.name) && pickup.kind == Pickup.Kind.Item && inspect != null)
+                if (pickup.Use(items, aimed.name) && pickup.kind == Pickup.Kind.Item && !pickup.skipInspect && inspect != null)
                     inspect.Open(pickup.gameObject);
                 return;
             }
@@ -229,7 +229,6 @@ namespace HeyHeyThere.PSXCarnivalKit
             if (inspect != null && inspect.Showing)
                 return;
 #endif
-            GUI.Label(new Rect(Screen.width / 2f - 4f, Screen.height / 2f - 10f, 20f, 20f), "+");
             if (aimPrompt != "" && DrawAimPrompt)
             {
                 var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.Max(16, Screen.height / 34) };

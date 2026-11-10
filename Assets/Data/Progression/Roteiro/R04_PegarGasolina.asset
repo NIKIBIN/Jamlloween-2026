@@ -33,4 +33,16 @@ MonoBehaviour:
     taskState: 2
     clip: {fileID: 0}
     volume: 1
+  - kind: 4
+    line:
+      speaker: "PATR\xC3O"
+      text: 
+      audio: {fileID: 0}
+      volume: 1
+      seconds: 0
+    targetId: GasolinaPega
+    state: 1
+    taskState: 2
+    clip: {fileID: 0}
+    volume: 1
   onEvent: []

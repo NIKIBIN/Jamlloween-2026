@@ -10,6 +10,9 @@ using UnityEngine.InputSystem;
 ///  4. Pegar o fusivel novo na prateleira e clicar no encaixe vazio. Ele so aparece na prateleira ao abrir o minigame
 ///     (o jogador chega com o fusivel achado no parque); antes disso a prateleira fica vazia.
 ///  5. Arrastar a alavanca para baixo ate o fim (se soltar antes, ela volta).
+/// Na primeira visita (<see cref="inspectStep"/>, antes do labirinto) o jogador so abre o painel: o encaixe do fusivel
+/// esta vazio, aparece "Falta um fusivel aqui", a etapa conclui (<see cref="inspectedEvent"/>) e o minigame fecha. Na
+/// volta, com o fusivel do labirinto, os parafusos e a tampa ja estao fora: falta so encaixar e puxar a alavanca.
 /// O painel nao fecha de volta (e um jogo de terror).
 /// </summary>
 public class FuseBoxMinigame : Minigame
@@ -53,6 +56,16 @@ public class FuseBoxMinigame : Minigame
     [SerializeField, Range(0f, 1f)] float volume = 1f;
     [SerializeField] float audioMaxDistance = 12f;
 
+    [Header("Primeira visita (antes do labirinto)")]
+    [SerializeField] Jamlloween.Progression.ProgressionDirector director;
+    [Tooltip("Etapa em que o jogador abre o painel só para descobrir que falta um fusível (R12_IrAoQuadro).")]
+    [SerializeField] Jamlloween.Progression.ProgressionStep inspectStep;
+    [Tooltip("Evento que conclui a etapa de inspeção, emitido quando a tampa sai e o encaixe vazio aparece.")]
+    [SerializeField] string inspectedEvent = "FuseBoxInspected";
+    [SerializeField, TextArea(1, 2)] string missingText = "Falta um fusível aqui.";
+    [Tooltip("Do encaixe vazio aparecer até o texto (s), e do texto até o minigame fechar sozinho.")]
+    [SerializeField] Vector2 inspectTiming = new Vector2(0.8f, 2.2f);
+
     bool[] screwOut;
     bool[] fusePresent;
     bool[] shaking;
@@ -60,6 +73,7 @@ public class FuseBoxMinigame : Minigame
     Vector3 spareHomePos;
     Quaternion spareHomeRot;
     bool coverOff, burntRemoved, holdingSpare, inserted, fuseSeated, leverDone, leverDragging;
+    bool inspecting, inspected;
     float leverDragStartY, leverDragStartProgress;
     Quaternion leverHomeRot;
     Coroutine leverRoutine;
@@ -107,7 +121,39 @@ public class FuseBoxMinigame : Minigame
         if (glass != null && burntFuseMaterial != null) glass.GetComponent<Renderer>().sharedMaterial = burntFuseMaterial;
     }
 
-    protected override void OnBegin(PlayerInteractor interactor) => spareFuse.gameObject.SetActive(true);
+    protected override void OnBegin(PlayerInteractor interactor)
+    {
+        if (director == null) throw new MissingReferenceException($"[{name}] FuseBoxMinigame sem 'director'.");
+        if (inspectStep == null) throw new MissingReferenceException($"[{name}] FuseBoxMinigame sem 'inspectStep'.");
+        inspecting = director.CurrentIndex == director.IndexOf(inspectStep);
+        if (!inspecting)
+        {
+            spareFuse.gameObject.SetActive(true);   // agora o jogador traz o fusível do labirinto
+            return;
+        }
+        // Primeira visita: o fusível sumiu (o encaixe está vazio), e não há nenhum na prateleira.
+        if (!burntRemoved)
+        {
+            fusePresent[burntIndex] = false;
+            burntRemoved = true;
+            fuses[burntIndex].gameObject.SetActive(false);
+        }
+        if (coverOff) StartCoroutine(RevealMissing());   // já tinha aberto a tampa antes e saído
+    }
+
+    /// <summary>A tampa saiu na primeira visita: o encaixe vazio aparece, o jogador "percebe" e o minigame fecha.</summary>
+    IEnumerator RevealMissing()
+    {
+        yield return new WaitForSeconds(inspectTiming.x);
+        Jamlloween.Progression.ProgressionDirector.ShowText(missingText);
+        if (!inspected)
+        {
+            inspected = true;
+            Jamlloween.Progression.ProgressionDirector.RaiseEvent(inspectedEvent);
+        }
+        yield return new WaitForSeconds(inspectTiming.y);
+        if (CurrentState == State.Playing) Exit();
+    }
 
     public override void ForceComplete()
     {
@@ -265,6 +311,7 @@ public class FuseBoxMinigame : Minigame
         Play(coverClip);
         Disable(cover);
         StartCoroutine(Slide(cover.transform, new Vector3(0f, -0.4f, -0.5f), Quaternion.Euler(35f, 0f, 0f), 0.5f, hideAtEnd: true));
+        if (inspecting) StartCoroutine(RevealMissing());
     }
 
     void PullBurnt()

@@ -20,5 +20,17 @@ MonoBehaviour:
   completionEvents:
   - WheelFixed
   onStart: []
-  onComplete: []
+  onComplete:
+  - kind: 0
+    line:
+      speaker: 
+      text: "Finalmente terminei tudo. Agora s\xF3 preciso pegar minhas coisas no trailer e ir embora desse lugar."
+      audio: {fileID: 0}
+      volume: 1
+      seconds: 0
+    targetId: 
+    state: 1
+    taskState: 2
+    clip: {fileID: 0}
+    volume: 1
   onEvent: []

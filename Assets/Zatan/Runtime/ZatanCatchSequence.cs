@@ -37,6 +37,9 @@ namespace Jamlloween.Zatan
         [SerializeField] AudioClip jumpscareClip;
         [Tooltip("Segundos pulados do começo do Jumpscare Clip, para o som bater junto com a captura (o arquivo começa quase em silêncio).")]
         [SerializeField, Min(0f)] float jumpscareStartTime = 0.25f;
+        [Tooltip("TESTE: um som extra tocado junto com o jumpscare, no mesmo instante (ex.: SFX_Zatan_Caught_Sting). Vazio = sem.")]
+        [SerializeField] AudioClip jumpscareLayerClip;
+        [SerializeField, Range(0f, 1f)] float jumpscareLayerVolume = 0.8f;
 
         [Header("Eventos")]
         [Tooltip("Depois do corte para preto. Ex.: Minigame.Exit para tirar o jogador de um minigame em que foi pego.")]
@@ -91,6 +94,7 @@ namespace Jamlloween.Zatan
                 oneShotSource.loop = false;
                 // Decoded now, not on the first catch: loading it then delays the sound.
                 jumpscareClip.LoadAudioData();
+                if (jumpscareLayerClip != null) jumpscareLayerClip.LoadAudioData();
             }
             else
             {
@@ -138,6 +142,8 @@ namespace Jamlloween.Zatan
             {
                 oneShotSource.time = jumpscareStartTime;
                 oneShotSource.Play();
+                // TESTE: o golpe junto com o jumpscare (PlayOneShot não corta o clip principal da mesma fonte).
+                if (jumpscareLayerClip != null) oneShotSource.PlayOneShot(jumpscareLayerClip, jumpscareLayerVolume);
             }
             else
             {

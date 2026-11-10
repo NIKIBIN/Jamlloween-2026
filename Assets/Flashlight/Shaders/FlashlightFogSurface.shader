@@ -33,6 +33,7 @@ Shader "Jamlloween/Flashlight Fog Surface"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Assets/Zatan/Beam/ZatanEyeLight.hlsl"
             #include "Assets/Lighting/Shaders/WorldBeacons.hlsl"
+            #include "Assets/Lighting/Shaders/CrystalBallLight.hlsl"
 
             struct Attributes
             {
@@ -76,11 +77,11 @@ Shader "Jamlloween/Flashlight Fog Surface"
                 if (_RadialFogEnabled > 0.5)
                 {
                     color = _BaseColor.rgb * (FlashlightBrightness(input.positionWS) + lit);
-                    color = FlashlightApplyFog(color, input.positionWS, unity_FogColor.rgb) + ZatanEyeLight(_BaseColor.rgb, input.positionWS) + WorldBeacons(_BaseColor.rgb, input.positionWS);
+                    color = FlashlightApplyFog(color, input.positionWS, unity_FogColor.rgb) + ZatanEyeLight(_BaseColor.rgb, input.positionWS) + WorldBeacons(_BaseColor.rgb, input.positionWS) + CrystalBallLight(_BaseColor.rgb, input.positionWS, normalWS);
                 }
                 else
                 {
-                    color = MixFog(_BaseColor.rgb * (1 + lit), input.fogFactor) + WorldBeacons(_BaseColor.rgb, input.positionWS);
+                    color = MixFog(_BaseColor.rgb * (1 + lit), input.fogFactor) + WorldBeacons(_BaseColor.rgb, input.positionWS) + CrystalBallLight(_BaseColor.rgb, input.positionWS, normalWS);
                 }
 
                 float3 blackout = _IgnoreBlackout > 0.5 ? ZatanScareLight(_BaseColor.rgb, input.positionWS, normalWS) : float3(0, 0, 0);

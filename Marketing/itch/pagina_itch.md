@@ -55,6 +55,12 @@ The game is in Brazilian Portuguese.
 
 ---
 
-Feito para a **Jamlloween 2026**. / Made for **Jamlloween 2026**.
+Feito para a **Jamlloween 2026**, da **Liga Acadêmica de Jogo (LAG)**, Belas Artes.
+Made for **Jamlloween 2026**, by the **Liga Acadêmica de Jogo (LAG)**, Belas Artes.
 
-**Equipe / Team:** [nomes]
+**Equipe / Team**
+
+- **Giovanna Moraes**: Artista 3D / 2D (3D / 2D Artist)
+- **Paulo Reis**: Desenvolvedor (Developer)
+- **Gabriel Antunes de Souza**: Sound Designer / Compositor (Sound Designer / Composer)
+- **Gabriel Nishida**: Diretor (Director)

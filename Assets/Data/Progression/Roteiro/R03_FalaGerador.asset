@@ -26,6 +26,7 @@ MonoBehaviour:
       audio: {fileID: 0}
       volume: 1
       seconds: 0
+      delay: 1
     targetId: 
     state: 1
     taskState: 2

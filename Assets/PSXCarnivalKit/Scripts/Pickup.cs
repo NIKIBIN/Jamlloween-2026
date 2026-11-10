@@ -30,6 +30,8 @@ namespace HeyHeyThere.PSXCarnivalKit
         [TextArea(2, 6)] public string text = "";
         public string reveal = "", clip = "", takes = "";
         public bool glint = true;
+        [Tooltip("Picked up straight into the items, without the Inspect view (e.g. the fuse: the chase starts at once).")]
+        public bool skipInspect;
 
         [Tooltip("A use did something: the part used")] public StringEvent onUsed = new StringEvent();
         public StringEvent onPicked = new StringEvent();

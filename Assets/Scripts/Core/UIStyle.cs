@@ -53,13 +53,27 @@ namespace Jamlloween.Core
         {
             var old = style.normal.textColor;
             float o = Mathf.Max(1f, 1.5f * Scale);
-            style.normal.textColor = new Color(1f, 0.15f, 0.15f, 0.55f * alpha);
+            SetTextColor(style, new Color(1f, 0.15f, 0.15f, 0.55f * alpha));
             GUI.Label(new Rect(r.x - o, r.y, r.width, r.height), text, style);
-            style.normal.textColor = new Color(0.1f, 0.9f, 1f, 0.55f * alpha);
+            SetTextColor(style, new Color(0.1f, 0.9f, 1f, 0.55f * alpha));
             GUI.Label(new Rect(r.x + o, r.y, r.width, r.height), text, style);
-            style.normal.textColor = new Color(1f, 1f, 1f, alpha);
+            SetTextColor(style, new Color(1f, 1f, 1f, alpha));
             GUI.Label(r, text, style);
-            style.normal.textColor = old;
+            SetTextColor(style, old);
+        }
+
+        // Every state gets the same colour: with the mouse over it, a label switches to its hover colour, and the three
+        // layers of the OSD text then turned one flat colour (the text "changed" under the cursor).
+        static void SetTextColor(GUIStyle style, Color c)
+        {
+            style.normal.textColor = c;
+            style.hover.textColor = c;
+            style.active.textColor = c;
+            style.focused.textColor = c;
+            style.onNormal.textColor = c;
+            style.onHover.textColor = c;
+            style.onActive.textColor = c;
+            style.onFocused.textColor = c;
         }
 
         public static void Fill(Rect r, Color c)
